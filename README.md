@@ -2,6 +2,15 @@
 
 Create a draft, submit it for review and track the decision. The dashboard supports search, status filters, sorting, decision history and dismissible notifications. The Folio mark combines a folded request form with a check.
 
+## Try Folio
+
+[Open the deployed dashboard](https://folio-requests-dhushyandh.vercel.app). Hosted accounts require separate Creator and Reviewer passwords. For a passwordless walkthrough, use the local setup below without environment variables.
+
+1. As Creator, choose **Draft with AI** on the configured deployment. Enter “I need a second monitor by Friday to test desktop layouts.” Review the suggested fields and adjust the title. Locally you can enter both fields manually.
+2. Save the draft. In a private window, sign in as Reviewer. The draft should be absent from the review queue.
+3. Submit the draft as Creator. Refresh the review queue, open the request and approve it.
+4. Refresh the Creator dashboard. Open the request to see Draft → Submitted → Approved in its history. Cancellation is now unavailable.
+
 ## Run locally
 
 Use Node 24 and npm. No external accounts are needed for the basic workflow.
@@ -21,6 +30,10 @@ npm start
 ```
 
 Tests cover both roles across all states and actions, ownership, visibility, input validation and mocked structured extraction. The build also checks TypeScript.
+
+### Check the HTTP workflow
+
+With the local app running at http://localhost:3000 in passwordless memory mode, run `node scripts/verify-api.mjs` in a second terminal. It creates three temporary requests and checks access control, strict field validation, draft privacy, duplicate submissions, approval, rejection, cancellation and the saved history. It only sends invalid or unauthorized extraction requests, so it needs no model credentials.
 
 ## Design and assumptions
 
