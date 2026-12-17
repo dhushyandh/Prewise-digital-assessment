@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import {
   ArrowDownWideNarrow,
   LoaderCircle,
+  Send,
   Plus,
   Search,
   ArrowRight,
@@ -121,6 +122,38 @@ export default function Home() {
   useEffect(() => {
     void run(refresh);
   }, []);
+  useEffect(() => {
+    if (!session?.user || busy || id) return;
+    let active = true,
+      fetching = false;
+    async function sync() {
+      if (document.hidden || fetching) return;
+      fetching = true;
+      try {
+        const s = await api("session");
+        if (!active) return;
+        if (s.user?.id !== session?.user?.id) {
+          window.location.reload();
+          return;
+        }
+        const next: Row[] = await api("requests");
+        if (active) save(next);
+      } catch {
+        if (active) fail("Could not refresh requests. Use Refresh to retry.");
+      } finally {
+        fetching = false;
+      }
+    }
+    const timer = window.setInterval(sync, 15000);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [session?.user?.id, busy, id]);
   function close() {
     dialog.current?.close();
     select("");
@@ -456,28 +489,49 @@ export default function Home() {
                     <span>Last updated</span>
                   </div>
                   {result.map((r) => (
-                    <button
-                      key={r.id}
-                      className="row"
-                      onClick={() => open(r.id)}
-                    >
-                      <i className="doc">
-                        <FileText size={18} />
-                      </i>
-                      <div>
-                        <b>{r.title}</b>
-                        <small>{r.description}</small>
-                      </div>
-                      <em className={r.status}>{r.status}</em>
-                      <time>{date(r.updated)}</time>
-                      <ChevronRight size={17} />
-                    </button>
+                    <div className="requestLine" key={r.id}>
+                      <button className="row" onClick={() => open(r.id)}>
+                        <i className="doc">
+                          <FileText size={18} />
+                        </i>
+                        <div>
+                          <b>{r.title}</b>
+                          <small>{r.description}</small>
+                        </div>
+                        <em className={r.status}>{r.status}</em>
+                        <time>{date(r.updated)}</time>
+                        <ChevronRight size={17} />
+                      </button>
+                      {r.actions.includes("Submit") && (
+                        <div className="draftBar">
+                          <span>Private draft · Only you can see this</span>
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              run(async () => {
+                                await api("requests/" + r.id, "PATCH", {
+                                  action: "Submit",
+                                });
+                                choose("All");
+                                search("");
+                                sort(false);
+                                notify({ text: "Sent to the Reviewer queue." });
+                                await refresh();
+                              })
+                            }
+                          >
+                            <Send size={15} />
+                            Send for review
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ))}
                 </>
               )}
             </div>
             <footer>
-              {session.storage} ·{" "}
+              Auto-refresh every 15 seconds · {session.storage} ·{" "}
               {session.demo
                 ? "Shared demo accounts. Use sample data only."
                 : "Team workspace"}
@@ -508,11 +562,20 @@ export default function Home() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
+                    const send =
+                      (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                        "value",
+                      ) === "send";
                     run(async () => {
-                      await api("requests", "POST", { title, description });
+                      await api(send ? "requests/submit" : "requests", "POST", {
+                        title,
+                        description,
+                      });
                       close();
                       notify({
-                        text: "Draft saved. Open it to submit for review.",
+                        text: send
+                          ? "Sent to the Reviewer queue."
+                          : "Draft saved privately. Send it when it’s ready.",
                       });
                       sort(false);
                       choose("All");
@@ -628,14 +691,28 @@ export default function Home() {
                     />
                   </label>
                   <small className="saveHint">
-                    Saving a draft keeps it private until you submit it.
+                    Drafts are private. Send for review to let the Reviewer
+                    approve or reject this request.
                   </small>
                   {alert}
-                  <button
-                    disabled={!title.trim() || !description.trim() || busy}
-                  >
-                    Save draft
-                  </button>
+                  <div className="delivery">
+                    <button
+                      className="light"
+                      type="submit"
+                      value="draft"
+                      disabled={!title.trim() || !description.trim() || busy}
+                    >
+                      Save draft
+                    </button>
+                    <button
+                      type="submit"
+                      value="send"
+                      disabled={!title.trim() || !description.trim() || busy}
+                    >
+                      <Send size={16} />
+                      Send for review
+                    </button>
+                  </div>
                 </form>
               ) : (
                 current && (
@@ -643,6 +720,12 @@ export default function Home() {
                     <em className={current.status}>{current.status}</em>
                     <h2>{current.title}</h2>
                     <p className="desc">{current.description}</p>
+                    {current.status === "Draft" && (
+                      <p className="privateNote">
+                        Only you can see this draft. Submit it to the Reviewer
+                        queue.
+                      </p>
+                    )}
                     <h4>Request history</h4>
                     {current.history.map((h) => (
                       <div className="event" key={h.status}>
@@ -672,7 +755,7 @@ export default function Home() {
                                 close();
                                 notify({
                                   text: {
-                                    Submit: "Request submitted for review.",
+                                    Submit: "Sent to the Reviewer queue.",
                                     Approve: "Request approved.",
                                     Reject: "Request rejected.",
                                     Cancel: "Request cancelled.",

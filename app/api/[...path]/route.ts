@@ -8,6 +8,7 @@ import {
   actions,
   available,
   requireCreator,
+  transition,
   Problem,
 } from "../../../lib/workflow";
 import { list, insert, change } from "../../../lib/store";
@@ -62,6 +63,12 @@ async function handle(req: NextRequest, ctx: Context) {
       }
     }
     if (!user) throw new Problem(401, "UNAUTHORIZED", "Sign in to continue.");
+    if (path === "requests/submit" && method === "POST") {
+      requireCreator(user);
+      const item = create(user, draft.parse(body));
+      // Record both history entries in one write. Never accept client-supplied status.
+      return reply(await insert(transition(user, item, "Submit")), 201);
+    }
     if (path === "requests") {
       if (method === "GET")
         return reply(

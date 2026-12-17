@@ -145,3 +145,18 @@ test("Gemini requests only the two permitted fields and validates the response",
     process.env = original;
   }
 });
+test("review delivery preserves ownership and both status events", () => {
+  const d = create(c, fields);
+  assert.equal(visible(r, d), false);
+  const sent = transition(c, d, "Submit");
+  assert.deepEqual(
+    sent.history.map((h) => h.status),
+    ["Draft", "Submitted"],
+  );
+  assert.equal(visible(r, sent), true);
+  for (const action of ["Approve", "Reject"] as const) {
+    const decided = transition(r, sent, action);
+    assert.equal(visible(c, decided), true);
+    assert.equal(decided.history.at(-1)?.by, r.id);
+  }
+});

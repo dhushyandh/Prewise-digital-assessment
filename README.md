@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Choose Creator, continue, create a request, save the draft, open it and submit. Sign out, select Reviewer and open the submitted request. Approve or reject it. Switch back to Creator to inspect the activity timeline. Use Refresh to pick up changes in another window.
+Open http://localhost:3000. Choose Creator, continue, create a request, save the draft, open it and submit. Sign out, select Reviewer and open the submitted request. Approve or reject it. Switch back to Creator to inspect the activity timeline. Alternatively, choose Send for review when creating a request or on a private draft row. Lists refresh on focus and every 15 seconds while visible with no dialog open. To test both roles together, use separate browser profiles or a private window because tabs share a session cookie.
 
 ```sh
 npm test
@@ -48,6 +48,7 @@ Send JSON with the session cookie. All bodies are strict Zod schemas.
 | DELETE /api/session | Sign out |
 | GET /api/requests | Visible items with available actions |
 | POST /api/requests | {"title":"Monitor","description":"Second display for testing"} returns 201 |
+| POST /api/requests/submit | Same fields as creation. Applies Draft then Submitted in one write and returns 201. |
 | PATCH /api/requests/{id} | {"action":"Submit"} or Approve, Reject, Cancel |
 | POST /api/extract | {"notes":"Need a monitor for testing"} returns editable fields |
 
