@@ -19,15 +19,19 @@ const equal = (a: string, b: string) =>
 export async function login(id: string, password: string) {
   const u = users.find((x) => x.id === id);
   const {
-    CREATOR_PASSWORD: c,
-    REVIEWER_PASSWORD: r,
+    CREATOR_PASSWORD,
+    REVIEWER_PASSWORD,
+    SHARED_DEMO_PASSWORD: shared,
     SESSION_SECRET: s,
   } = process.env;
-  if (!demo && (!c || !r || c === r || !s || s.length < 32))
+  // Opt in only for an isolated assessment with sample data.
+  const c = shared || CREATOR_PASSWORD;
+  const r = shared || REVIEWER_PASSWORD;
+  if (!demo && (!c || !r || (!shared && c === r) || !s || s.length < 32))
     throw new Problem(
       503,
       "CONFIG",
-      "Set two distinct passwords and a session secret.",
+      "Check the role passwords and session secret.",
     );
   if (!u || (!demo && !equal(password, (id === "creator" ? c : r)!)))
     throw new Problem(401, "LOGIN", "Check account and password.");
