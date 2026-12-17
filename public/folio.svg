@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<title>Folio</title>
+<defs><linearGradient id="forest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#108675"/><stop offset="1" stop-color="#023e3c"/></linearGradient></defs>
+<rect width="64" height="64" rx="18" fill="url(#forest)"/>
+<path d="M15 48V17a5 5 0 0 1 5-5h16v9a4 4 0 0 0 4 4h8v4H23v19a4 4 0 0 1-8 0Z" fill="white"/>
+<path d="M36 12v9a4 4 0 0 0 4 4h9Z" fill="#8ae6c2"/>
+<path d="m29 42 8 7 15-17" stroke="#a7f4c7" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,6 +1,7 @@
 import "@fontsource-variable/manrope";
 import "./style.css";
 export const metadata = {
+  icons: { icon: "/folio.svg", apple: "/folio.svg" },
   title: "Folio | Requests",
   description: "Create and review team requests",
 };

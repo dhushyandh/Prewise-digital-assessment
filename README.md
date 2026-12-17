@@ -1,6 +1,6 @@
 # Folio | Request management
 
-Create a draft, submit it for review and track the decision. The dashboard supports search, status filters and an activity timeline.
+Create a draft, submit it for review and track the decision. The dashboard supports search, status filters, sorting, decision history and dismissible notifications. The Folio mark combines a folded request form with a check.
 
 ## Run locally
 
@@ -59,6 +59,18 @@ Copy .env.example to .env.local for local settings. For Vercel use the Next.js p
 
 1. Set SESSION_SECRET to a random value of at least 32 characters and provide distinct CREATOR_PASSWORD and REVIEWER_PASSWORD values. All three are required on Vercel or with a database. Set SECURE_COOKIE=true on other HTTPS hosts.
 2. For persistence run schema.sql as the owner of a dedicated PostgreSQL database. Set DATABASE_URL to the server-side owner connection string with TLS enabled. A Supabase transaction pooler works with prepared statements disabled. Without this variable the app uses temporary memory.
-3. To enable AI set OPENAI_API_KEY and optionally OPENAI_MODEL to a model supporting strict JSON schema output. In New request, expand Draft from notes. Only Fill fields sends notes to OpenAI. lib/extract.ts validates the result again with Zod. The creator reviews the text before saving. Manual creation remains available if extraction fails.
+3. Set GEMINI_API_KEY to use Gemini. The default GEMINI_MODEL is gemini-3.1-flash-lite. Alternatives are OPENAI_API_KEY with OPENAI_MODEL, or AI_GATEWAY_API_KEY with AI_GATEWAY_MODEL. Vercel OIDC is opt-in via USE_AI_GATEWAY=true. Only the first configured provider receives the notes. If no provider is configured, a compatible browser with an already installed LanguageModel can generate drafts locally. Otherwise manual entry remains available.
+4. Redeploy after changing server variables. The footer indicates which storage backend is active.
+
+## Draft with AI
+
+Sign in as Creator, choose Draft with AI and enter sample notes such as “Please provide a laptop with 16 GB RAM for local development.” Generate draft sends just the notes and extraction instructions to the indicated model. The model can suggest only title and description. Preview the suggestion before applying it. Saving a draft and submitting it are separate actions. The server validates all drafts, assigns the owner and controls status changes.
+
+## Optional integration checks
+
+Use exported shell variables or pass --env-file=.env.local to Node before --import. These commands are separate from npm test.
+
+- `node --import tsx scripts/verify-ai.ts` makes one real provider call with synthetic notes when configured. Usage charges may apply.
+- `node --import tsx scripts/verify-db.ts` requires a disposable PostgreSQL DATABASE_URL. It applies schema.sql, simulates competing decisions, verifies the result through a separate connection and removes the test row.
 
 Use sample data only. For a public service add individual accounts, rate limits, spending limits for model calls and data retention controls before onboarding real users.

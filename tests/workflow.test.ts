@@ -68,7 +68,8 @@ for (const status of [
       });
     }
 test("AI accepts only validated fields", async (t) => {
-  const key = process.env.OPENAI_API_KEY;
+  const env = process.env;
+  process.env = { ...env, GEMINI_API_KEY: "" };
   process.env.OPENAI_API_KEY = "fake";
   let content = JSON.stringify(fields);
   t.mock.method(globalThis, "fetch", async () =>
@@ -79,7 +80,68 @@ test("AI accepts only validated fields", async (t) => {
     content = "{}";
     await assert.rejects(extract("notes"), { status: 502 });
   } finally {
-    if (key) process.env.OPENAI_API_KEY = key;
-    else delete process.env.OPENAI_API_KEY;
+    process.env = env;
+  }
+});
+test("Gateway uses strict JSON and never accepts a model-supplied status", async (t) => {
+  const original = process.env;
+  process.env = {
+    ...original,
+    GEMINI_API_KEY: "",
+    OPENAI_API_KEY: "",
+    AI_GATEWAY_API_KEY: "mock",
+  };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "https://ai-gateway.vercel.sh/v1/chat/completions");
+    const body = JSON.parse(String(init.body));
+    assert.equal(body.response_format.json_schema.strict, true);
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ ...fields, status: "Approved" }),
+          },
+        },
+      ],
+    });
+  });
+  try {
+    await assert.rejects(extract("test"), { status: 502 });
+  } finally {
+    process.env = original;
+  }
+});
+test("Provider throttling returns a usable error", async (t) => {
+  const original = process.env;
+  process.env = { ...original, GEMINI_API_KEY: "", OPENAI_API_KEY: "fake" };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 429 }),
+  );
+  try {
+    await assert.rejects(extract("notes"), { status: 429, code: "AI_LIMIT" });
+  } finally {
+    process.env = original;
+  }
+});
+test("Gemini requests only the two permitted fields and validates the response", async (t) => {
+  const original = process.env;
+  process.env = { ...original, GEMINI_API_KEY: "test" };
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.match(url, /generativelanguage.googleapis.com/);
+    const body = JSON.parse(String(init.body));
+    assert.deepEqual(body.generationConfig.responseJsonSchema.required, [
+      "title",
+      "description",
+    ]);
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(fields) }] } }],
+    });
+  });
+  try {
+    assert.equal((await extract("test")).title, "Monitor");
+  } finally {
+    process.env = original;
   }
 });

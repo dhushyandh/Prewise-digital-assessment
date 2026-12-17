@@ -129,14 +129,6 @@ section button:hover,
   font-size: 28px;
   letter-spacing: -1.5px;
 }
-.brand svg {
-  background: var(--teal);
-  color: white;
-  border-radius: 11px;
-  padding: 7px;
-  width: 38px;
-  height: 38px;
-}
 .login {
   background: #fff;
   min-height: 100svh;
@@ -506,7 +498,7 @@ em:before {
 }
 .Rejected,
 .danger,
-[role="alert"] {
+.errorText {
   background: #ffeded;
   color: #af3935;
 }
@@ -611,7 +603,7 @@ h4 {
 .actions button {
   flex: 1;
 }
-[role="alert"] {
+.errorText {
   padding: 12px;
   border-radius: 10px;
 }
@@ -679,7 +671,7 @@ h4 {
   .brand {
     font-size: 24px;
   }
-  .brand svg {
+  .brand img {
     width: 33px;
     height: 33px;
   }
@@ -789,6 +781,190 @@ h4 {
     from {
       opacity: 0;
       transform: translateY(10px);
+    }
+  }
+}
+.brand img {
+  border-radius: 12px;
+  box-shadow: 0 4px 10px #00443b18;
+}
+.compose,
+.filterline,
+.aiToggle,
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compose {
+  flex-wrap: wrap;
+}
+.banner button {
+  box-shadow: 0 3px 8px #11463516;
+}
+.assist {
+  background: #ffffffeb;
+  border-color: #b0d4c8;
+  color: #075a53;
+}
+.assist:hover {
+  background: #fff;
+}
+.sort[aria-pressed="true"] {
+  color: var(--teal);
+  background: var(--mint);
+}
+.sort[aria-pressed="true"] svg {
+  transform: rotate(180deg);
+}
+.filterline {
+  padding: 0 23px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.filterline button {
+  background: transparent;
+  color: var(--teal);
+  padding: 4px;
+}
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 100;
+  max-width: min(94vw, 490px);
+  width: max-content;
+  border-radius: 14px;
+  background: #0b3835;
+  color: white;
+  padding: 13px 14px 13px 18px;
+  font-weight: 650;
+  font-size: 14px;
+  box-shadow: 0 8px 32px #08252329;
+}
+.toast > svg {
+  flex-shrink: 0;
+  color: #87eac2;
+}
+.toast.warning {
+  background: #702f2e;
+}
+.toast.warning > svg {
+  color: #ffc8b9;
+}
+.toast button {
+  color: white;
+  padding: 6px;
+  background: #ffffff15;
+}
+.toast button:hover {
+  background: #ffffff2f;
+}
+.ai {
+  background: linear-gradient(115deg, #eefaf6, #f2f5ff);
+  border: 1px solid #d4e7e6;
+  border-radius: 13px;
+  min-width: 0;
+}
+.aiToggle,
+.aiToggle:hover {
+  background: transparent;
+  color: #125c54;
+  width: 100%;
+  justify-content: start;
+}
+.aiToggle svg:last-child {
+  margin-left: auto;
+}
+.aiToggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.aiBody,
+.suggestion {
+  display: grid;
+  gap: 10px;
+  padding: 0 14px 14px;
+  min-width: 0;
+}
+.aiBody textarea {
+  min-height: 86px;
+}
+.suggestion {
+  padding: 14px;
+  background: white;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.suggestion p {
+  margin: 0;
+}
+.saveHint {
+  margin-top: -10px;
+}
+dialog form,
+dialog label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.event i {
+  position: relative;
+}
+.event + .event i:after {
+  content: "";
+  position: absolute;
+  bottom: 12px;
+  left: 4px;
+  width: 2px;
+  height: 22px;
+  background: #e0eae7;
+}
+@media (max-width: 740px) {
+  .compose {
+    gap: 6px;
+  }
+  .compose button {
+    padding: 10px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .toast {
+    bottom: 12px;
+    font-size: 13px;
+  }
+  .filterline {
+    padding-inline: 16px;
+  }
+  .banner {
+    padding: 18px;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 370px) {
+  .compose button {
+    padding: 9px 7px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: pop 0.18s ease-out;
+  }
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      bottom: 4px;
+    }
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
     }
   }
 }

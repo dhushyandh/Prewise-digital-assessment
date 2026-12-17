@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import {
-  Layers,
+  ArrowDownWideNarrow,
+  LoaderCircle,
   Plus,
   Search,
   ArrowRight,
@@ -23,13 +24,14 @@ import {
   CheckCircle,
   type LucideIcon,
 } from "lucide-react";
+import { installed, generateLocally } from "../lib/browser-model";
 import type { Item, User, Action } from "../lib/workflow";
 type Row = Item & { actions: Action[] };
 type Session = {
   user: User | null;
   demo: boolean;
   storage: string;
-  ai: boolean;
+  ai: string | null;
 };
 const date = (s: string) =>
   new Date(s).toLocaleString("en-IN", {
@@ -62,11 +64,44 @@ export default function Home() {
     [account, A] = useState("creator"),
     [password, P] = useState("");
   const [showPassword, reveal] = useState(false);
+  const [notice, notify] = useState<{ text: string; bad?: boolean } | null>(
+    null,
+  );
+  const [oldest, sort] = useState(false);
+  const [assistant, expand] = useState(false);
+  const [suggestion, suggest] = useState<{
+    title: string;
+    description: string;
+  } | null>(null);
+  const [generating, generate] = useState(false);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(null), 4400);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const toast = notice && (
+    <div
+      role={notice.bad ? "alert" : "status"}
+      className={"toast" + (notice.bad ? " warning" : "")}
+    >
+      {notice.bad ? <CircleX size={20} /> : <CheckCircle size={20} />}
+      <span>{notice.text}</span>
+      <button
+        type="button"
+        aria-label="Dismiss notification"
+        onClick={() => notify(null)}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const creator = session?.user?.role === "Creator";
   const current = rows.find((r) => r.id === id);
   async function refresh() {
     const s = await api("session");
+    if (!s.ai && s.user?.role === "Creator" && (await installed()))
+      s.ai = "on-device";
     set(s);
     save(s.user ? await api("requests") : []);
   }
@@ -76,7 +111,9 @@ export default function Home() {
     try {
       await fn();
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Please retry.");
+      const text = e instanceof Error ? e.message : "Please retry.";
+      fail(text);
+      notify({ text, bad: true });
     } finally {
       lock(false);
     }
@@ -87,9 +124,13 @@ export default function Home() {
   function close() {
     dialog.current?.close();
     select("");
+    notify(null);
     fail("");
   }
-  function open(key: string) {
+  function open(key: string, withAI = false) {
+    notify(null);
+    expand(withAI);
+    suggest(null);
     select(key);
     T("");
     D("");
@@ -104,9 +145,11 @@ export default function Home() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
-  const alert = error && <p role="alert">{error}</p>;
+  if (oldest) result.reverse();
+  const alert = error && <p className="errorText">{error}</p>;
   return (
     <>
+      {!id && toast}
       {!session?.user ? (
         <main className="login">
           <aside aria-label="Folio workspace">
@@ -135,7 +178,7 @@ export default function Home() {
               }}
             >
               <b className="brand">
-                <Layers />
+                <img src="/folio.svg" alt="" width="40" height="40" />
                 Folio
               </b>
               <h1>Welcome back</h1>
@@ -219,7 +262,7 @@ export default function Home() {
           <header>
             <div>
               <b className="brand">
-                <Layers />
+                <img src="/folio.svg" alt="" width="40" height="40" />
                 Folio
               </b>
               <span className="identity">
@@ -235,7 +278,9 @@ export default function Home() {
                     save([]);
                     choose("All");
                     search("");
+                    sort(false);
                     await refresh();
+                    notify({ text: "Signed out." });
                   })
                 }
                 disabled={busy}
@@ -252,13 +297,30 @@ export default function Home() {
                 <p>
                   {creator
                     ? "Create drafts and track their progress."
-                    : "Review submitted requests and record a decision."}
+                    : rows.filter((r) => r.status === "Submitted").length === 1
+                      ? "1 request needs your decision."
+                      : rows.some((r) => r.status === "Submitted")
+                        ? rows.filter((r) => r.status === "Submitted").length +
+                          " requests need your decision."
+                        : "You’re all caught up."}
                 </p>
                 {creator && (
-                  <button disabled={busy} onClick={() => open("new")}>
-                    <Plus size={17} />
-                    New request
-                  </button>
+                  <div className="compose">
+                    <button disabled={busy} onClick={() => open("new")}>
+                      <Plus size={17} />
+                      New request
+                    </button>
+                    {session.ai && (
+                      <button
+                        disabled={busy}
+                        className="assist"
+                        onClick={() => open("new", true)}
+                      >
+                        <Sparkles size={16} />
+                        Draft with AI
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -275,7 +337,7 @@ export default function Home() {
                   type="button"
                   key={String(s)}
                   aria-pressed={filter === s}
-                  onClick={() => choose(String(s))}
+                  onClick={() => choose(filter === s ? "All" : String(s))}
                 >
                   <i className={s}>
                     <Icon size={20} />
@@ -323,14 +385,45 @@ export default function Home() {
                   </select>
                 </div>
                 <button
+                  className="light sort"
+                  title={oldest ? "Oldest first" : "Newest first"}
+                  aria-pressed={oldest}
+                  aria-label="Oldest first"
+                  onClick={() => sort(!oldest)}
+                >
+                  <ArrowDownWideNarrow size={17} />
+                </button>
+                <button
                   className="light"
                   aria-label="Refresh"
                   disabled={busy}
-                  onClick={() => run(refresh)}
+                  onClick={() =>
+                    run(async () => {
+                      await refresh();
+                      notify({ text: "Requests refreshed." });
+                    })
+                  }
                 >
                   <RefreshCw size={16} />
                 </button>
               </div>
+              {(oldest || filter !== "All" || query) && (
+                <div className="filterline">
+                  <span>
+                    {filter === "All" ? "All statuses" : filter} ·{" "}
+                    {oldest ? "Oldest first" : "Newest first"}
+                  </span>
+                  <button
+                    onClick={() => {
+                      sort(false);
+                      choose("All");
+                      search("");
+                    }}
+                  >
+                    Reset view
+                  </button>
+                </div>
+              )}
               {!id && alert}
               {result.length === 0 ? (
                 <div className="empty">
@@ -397,6 +490,7 @@ export default function Home() {
                 else close();
               }}
             >
+              {id && toast}
               <div className="bar">
                 <h2 id="dialog-title">
                   {id === "new" ? "New request" : "Request details"}
@@ -417,6 +511,10 @@ export default function Home() {
                     run(async () => {
                       await api("requests", "POST", { title, description });
                       close();
+                      notify({
+                        text: "Draft saved. Open it to submit for review.",
+                      });
+                      sort(false);
                       choose("All");
                       search("");
                       await refresh();
@@ -424,30 +522,90 @@ export default function Home() {
                   }}
                 >
                   {session.ai && (
-                    <details>
-                      <summary>Draft from notes with AI</summary>
-                      <textarea
-                        aria-label="Notes"
-                        maxLength={4000}
-                        placeholder="Notes will be sent to OpenAI. Omit sensitive data."
-                        value={notes}
-                        onChange={(e) => N(e.target.value)}
-                      />
+                    <div className="ai">
                       <button
                         type="button"
-                        disabled={!notes.trim() || busy}
-                        onClick={() =>
-                          run(async () => {
-                            const d = await api("extract", "POST", { notes });
-                            T(d.title);
-                            D(d.description);
-                          })
-                        }
+                        className="aiToggle"
+                        aria-expanded={assistant}
+                        onClick={() => expand(!assistant)}
                       >
-                        <Sparkles size={16} />
-                        Fill fields
+                        <Sparkles size={17} />
+                        Draft from notes
+                        <ChevronRight size={16} />
                       </button>
-                    </details>
+                      {assistant && (
+                        <div className="aiBody">
+                          <textarea
+                            aria-label="Notes"
+                            disabled={generating}
+                            maxLength={4000}
+                            placeholder="I need a laptop with 16 GB RAM for development by Friday."
+                            value={notes}
+                            onChange={(e) => {
+                              N(e.target.value);
+                              suggest(null);
+                            }}
+                          />
+                          <small>
+                            {session.ai === "on-device"
+                              ? "Your browser processes these notes on this device."
+                              : "Generate sends these notes to " +
+                                session.ai +
+                                ". Omit sensitive information."}
+                          </small>
+                          <button
+                            type="button"
+                            disabled={!notes.trim() || busy}
+                            onClick={() =>
+                              run(async () => {
+                                generate(true);
+                                try {
+                                  const d =
+                                    session.ai === "on-device"
+                                      ? await generateLocally(notes)
+                                      : await api("extract", "POST", { notes });
+                                  suggest(d);
+                                } finally {
+                                  generate(false);
+                                }
+                              })
+                            }
+                          >
+                            {generating ? (
+                              <LoaderCircle size={16} className="spin" />
+                            ) : (
+                              <Sparkles size={16} />
+                            )}
+                            {generating ? "Generating…" : "Generate draft"}
+                          </button>
+                          {suggestion && (
+                            <div className="suggestion" aria-live="polite">
+                              <small>Suggested draft</small>
+                              <b>{suggestion.title}</b>
+                              <p>{suggestion.description}</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  T(suggestion.title);
+                                  D(suggestion.description);
+                                  expand(false);
+                                  suggest(null);
+                                  fail("");
+                                  notify({
+                                    text: "Fields filled. Review before saving.",
+                                  });
+                                }}
+                              >
+                                <Check size={16} />
+                                {title || description
+                                  ? "Replace current fields"
+                                  : "Use suggestion"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                   <label>
                     Title
@@ -469,6 +627,9 @@ export default function Home() {
                       onChange={(e) => D(e.target.value)}
                     />
                   </label>
+                  <small className="saveHint">
+                    Saving a draft keeps it private until you submit it.
+                  </small>
                   {alert}
                   <button
                     disabled={!title.trim() || !description.trim() || busy}
@@ -482,7 +643,7 @@ export default function Home() {
                     <em className={current.status}>{current.status}</em>
                     <h2>{current.title}</h2>
                     <p className="desc">{current.description}</p>
-                    <h4>Activity</h4>
+                    <h4>Request history</h4>
                     {current.history.map((h) => (
                       <div className="event" key={h.status}>
                         <i className={h.status} />
@@ -509,6 +670,14 @@ export default function Home() {
                                   action,
                                 });
                                 close();
+                                notify({
+                                  text: {
+                                    Submit: "Request submitted for review.",
+                                    Approve: "Request approved.",
+                                    Reject: "Request rejected.",
+                                    Cancel: "Request cancelled.",
+                                  }[action],
+                                });
                               } finally {
                                 await refresh();
                               }

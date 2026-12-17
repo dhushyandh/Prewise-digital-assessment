@@ -11,7 +11,7 @@ import {
   Problem,
 } from "../../../lib/workflow";
 import { list, insert, change } from "../../../lib/store";
-import { extract } from "../../../lib/extract";
+import { extract, aiProvider } from "../../../lib/extract";
 type Context = { params: Promise<{ path: string[] }> };
 const reply = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -44,7 +44,7 @@ async function handle(req: NextRequest, ctx: Context) {
         return reply({
           user,
           demo,
-          ai: !!process.env.OPENAI_API_KEY,
+          ai: aiProvider(),
           storage: process.env.DATABASE_URL ? "PostgreSQL" : "In memory",
         });
       if (method === "DELETE") {
