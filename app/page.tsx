@@ -104,9 +104,13 @@ export default function Home() {
     if (!s.ai && s.user?.role === "Creator" && (await installed()))
       s.ai = "on-device";
     set(s);
-    save(s.user ? await api("requests") : []);
+    const next = s.user ? await api("requests") : [];
+    rowsRef.current = next;
+    save(next);
   }
   async function run(fn: () => Promise<void>) {
+    revision.current++;
+    busyRef.current = true;
     lock(true);
     fail("");
     try {
@@ -116,44 +120,112 @@ export default function Home() {
       fail(text);
       notify({ text, bad: true });
     } finally {
+      busyRef.current = false;
       lock(false);
     }
   }
   useEffect(() => {
     void run(refresh);
   }, []);
+  const [live, setLive] = useState(false);
+  const revision = useRef(0);
+  const busyRef = useRef(false);
+  const rowsRef = useRef(rows);
   useEffect(() => {
-    if (!session?.user || busy || id) return;
+    rowsRef.current = rows;
+  }, [rows]);
+  useEffect(() => {
+    const accountId = session?.user?.id;
+    if (!accountId) {
+      setLive(false);
+      return;
+    }
     let active = true,
-      fetching = false;
+      fetching = false,
+      queued = false;
     async function sync() {
-      if (document.hidden || fetching) return;
+      if (!active) return;
+      if (busyRef.current) {
+        scheduleRetry(250);
+        return;
+      }
+      if (fetching) {
+        queued = true;
+        return;
+      }
       fetching = true;
+      const version = revision.current;
       try {
         const s = await api("session");
         if (!active) return;
-        if (s.user?.id !== session?.user?.id) {
+        if (version !== revision.current) {
+          scheduleRetry(250);
+          return;
+        }
+        if (s.user?.id !== accountId) {
           window.location.reload();
           return;
         }
         const next: Row[] = await api("requests");
-        if (active) save(next);
+        if (!active) return;
+        if (version !== revision.current) {
+          scheduleRetry(250);
+          return;
+        }
+        const old = new Map(rowsRef.current.map((r) => [r.id, r.status]));
+        const changed = next.find((r) => old.get(r.id) !== r.status);
+        rowsRef.current = next;
+        save(next);
+        if (changed) {
+          const text =
+            changed.status === "Submitted"
+              ? "New request awaiting review."
+              : "Request " + changed.status.toLowerCase() + ".";
+          notify({ text });
+        }
       } catch {
-        if (active) fail("Could not refresh requests. Use Refresh to retry.");
+        if (active) {
+          setLive(false);
+          scheduleRetry();
+        }
       } finally {
         fetching = false;
+        if (queued) {
+          queued = false;
+          void sync();
+        }
       }
     }
-    const timer = window.setInterval(sync, 15000);
-    window.addEventListener("focus", sync);
-    document.addEventListener("visibilitychange", sync);
+    let retry: number | undefined;
+    function scheduleRetry(delay = 5000) {
+      if (!retry)
+        retry = window.setTimeout(() => {
+          retry = undefined;
+          void sync();
+        }, delay);
+    }
+    const events = new EventSource("/api/events");
+    events.onmessage = () => {
+      setLive(true);
+      void sync();
+    };
+    events.onerror = () => {
+      setLive(false);
+      scheduleRetry();
+    };
+    function onFocus() {
+      if (!document.hidden) void sync();
+    }
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       active = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", sync);
-      document.removeEventListener("visibilitychange", sync);
+      events.close();
+      window.clearTimeout(retry);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [session?.user?.id, busy, id]);
+  }, [session?.user?.id]);
   function close() {
     dialog.current?.close();
     select("");
@@ -298,6 +370,12 @@ export default function Home() {
                 <img src="/folio.svg" alt="" width="40" height="40" />
                 Folio
               </b>
+              <span
+                className={"connection" + (live ? " online" : "")}
+                role="status"
+              >
+                {live ? "Live" : "Connecting"}
+              </span>
               <span className="identity">
                 {creator ? <PenLine size={16} /> : <ClipboardCheck size={16} />}
                 {session.user.role}
@@ -531,7 +609,7 @@ export default function Home() {
               )}
             </div>
             <footer>
-              Auto-refresh every 15 seconds · {session.storage} ·{" "}
+              {session.storage} ·{" "}
               {session.demo
                 ? "Shared demo accounts. Use sample data only."
                 : "Team workspace"}

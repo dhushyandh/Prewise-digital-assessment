@@ -1008,3 +1008,40 @@ dialog label {
     font-size: 12px;
   }
 }
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #755420;
+  font-size: 12px;
+  font-weight: 750;
+}
+.connection:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #96702d12;
+}
+.connection.online {
+  color: #087258;
+}
+.online:before {
+  background: #14a374;
+  box-shadow: 0 0 0 4px #14a37416;
+}
+@media (max-width: 420px) {
+  header > div {
+    gap: 9px;
+  }
+  .identity svg {
+    display: none;
+  }
+  .connection {
+    font-size: 11px;
+  }
+  .identity {
+    font-size: 12px;
+  }
+}
