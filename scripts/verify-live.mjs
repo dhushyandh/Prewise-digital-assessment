@@ -28,7 +28,7 @@ try {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id,
-          password: process.env[id.toUpperCase() + "_PASSWORD"],
+          password: process.env.SHARED_DEMO_PASSWORD || process.env[id.toUpperCase() + "_PASSWORD"],
         }),
       });
       assert.equal(login.status, 200);
